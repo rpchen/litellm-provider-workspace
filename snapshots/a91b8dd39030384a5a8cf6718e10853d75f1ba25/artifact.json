@@ -1,0 +1,12 @@
+{
+    "schema_version": 2,
+    "commit": "a91b8dd39030384a5a8cf6718e10853d75f1ba25",
+    "indexed_at": "2026-12-06T08:44:12Z",
+    "project": "litellm-provider-workspace-main-a91b8dd39030384a5a8cf6718e10853d75f1ba25",
+    "nodes": 427,
+    "edges": 1281,
+    "original_size": 3407872,
+    "compressed_size": 420652,
+    "compression_level": 9,
+    "reconcile_basis": "git-clean-head"
+}

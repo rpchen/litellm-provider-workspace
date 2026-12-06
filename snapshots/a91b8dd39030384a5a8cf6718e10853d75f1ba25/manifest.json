@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "merged-main",
+  "repository": "rpchen/litellm-provider-workspace",
+  "commit": "a91b8dd39030384a5a8cf6718e10853d75f1ba25",
+  "tree": "2022d41cb561ad2bcd9ec02013c4689e51117e11",
+  "project": "litellm-provider-workspace-main-a91b8dd39030384a5a8cf6718e10853d75f1ba25",
+  "cbm_version": "0.11.0",
+  "source": {
+    "kind": "isolated-git",
+    "commit": "a91b8dd39030384a5a8cf6718e10853d75f1ba25",
+    "tree": "2022d41cb561ad2bcd9ec02013c4689e51117e11",
+    "clean": true
+  },
+  "sha256": {
+    "graph.db.zst": "cc4013fa7f0dd99b8999b91c62ec908623fa95010952d4a55e1e1b34ba6f2b93",
+    "artifact.json": "b4d35f1e4d458d697fa438235ef71ef4bff437b031a14482d0cfd6a96712f45d"
+  }
+}
