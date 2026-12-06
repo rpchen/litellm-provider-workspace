@@ -51,3 +51,32 @@ export function configureOpenCode(file, editor, addServer) {
   addServer();
   editor.update(file, setOpenCodeTimeout);
 }
+
+export function renderPiExtension(sessionUrl, registry, node) {
+  return `// Installed from the native MCP registry by install-codebase-memory-clients.mjs.
+import { startSession } from ${JSON.stringify(sessionUrl)};
+const TOOLS = ${JSON.stringify(registry)};
+export default function (pi) {
+  let session, pending;
+  async function connected(cwd) {
+    if (!pending || session?.closed) pending = startSession(cwd, { command: ${JSON.stringify(node)} }).then(value => session = value).catch(error => { pending = undefined; throw error; });
+    return pending;
+  }
+  pi.on('session_start', async (_event, ctx) => {
+    session?.close(); session = undefined; pending = undefined;
+    await connected(ctx.cwd).catch(() => {});
+  });
+  pi.on('session_shutdown', () => { session?.close(); pending = undefined; });
+  for (const tool of TOOLS) pi.registerTool({
+    name: tool.name, label: tool.name, description: tool.description, parameters: tool.inputSchema,
+    async execute(_id, params, signal, _update, ctx) {
+      const client = await connected(ctx.cwd);
+      const argumentsForTool = ['prepare_codebase_task', 'finish_codebase_task'].includes(tool.name) ? { ...params, cwd: params.cwd ?? ctx.cwd } : params;
+      const result = await client.request('tools/call', { name: tool.name, arguments: argumentsForTool }, signal);
+      if (result.isError || result.error) throw new Error(JSON.stringify(result));
+      return { content: result.content ?? [{ type: 'text', text: JSON.stringify(result) }], details: result.structuredContent ?? result };
+    }
+  });
+}
+`;
+}

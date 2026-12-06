@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { parseConfig, migrateOpenCode, setOpenCodeTimeout, fileEditor, configureOpenCode } from './codebase-memory-config.mjs';
+import { parseConfig, migrateOpenCode, setOpenCodeTimeout, fileEditor, configureOpenCode, renderPiExtension } from './codebase-memory-config.mjs';
+import { TASK_TOOLS } from './codebase-memory-client.mjs';
 
 test('[CBM-JSONC] migration preserves first, middle, last and nested configurations', () => {
   const target = 'codebase-memory-mcp';
@@ -57,5 +59,45 @@ test('[CBM-BACKUP] original bytes survive migration, native CLI and timeout writ
   } finally {
     if (!dir.startsWith(base+path.sep)) throw new Error('Unsafe test cleanup');
     rmSync(dir,{recursive:true,force:true});
+  }
+});
+
+test('[CBM-PI-NODE] generated extension can initialize and call the Node client from Node and native Pi hosts', { timeout: 90000 }, async t => {
+  const base = path.resolve('.tmp');
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(path.join(base, 'cbm-pi-host-'));
+  try {
+    const sessionUrl = new URL('./codebase-memory-session.mjs', import.meta.url).href;
+    const extension = renderPiExtension(sessionUrl, TASK_TOOLS, process.execPath);
+    const extensionUrl = 'data:text/javascript;base64,' + Buffer.from(extension).toString('base64');
+    for (const native of [false, true]) {
+      await t.test(native ? 'native Pi host (pi.exe)' : 'Node host', () => {
+        const host = native ? path.join(dir, 'pi.exe') : process.execPath;
+        const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+          import assert from 'node:assert/strict';
+          import register from ${JSON.stringify(extensionUrl)};
+          Object.defineProperty(process, 'execPath', { value: ${JSON.stringify(host)} });
+          const handlers = new Map();
+          const tools = new Map();
+          register({
+            on: (name, handler) => handlers.set(name, handler),
+            registerTool: tool => tools.set(tool.name, tool),
+          });
+          const ctx = { cwd: process.cwd() };
+          try {
+            await handlers.get('session_start')({}, ctx);
+            const result = await tools.get('prepare_codebase_task').execute('test', {}, undefined, undefined, ctx);
+            assert.deepEqual(result.details, { status: 'unselected', repositories: [] });
+          } finally {
+            handlers.get('session_shutdown')();
+          }
+        `], { cwd: dir, env: { ...process.env, GIT_CEILING_DIRECTORIES: base }, encoding: 'utf8', timeout: 40000 });
+        assert.ifError(result.error);
+        assert.equal(result.status, 0, result.stderr);
+      });
+    }
+  } finally {
+    assert.ok(dir.startsWith(base + path.sep));
+    rmSync(dir, { recursive: true, force: true });
   }
 });

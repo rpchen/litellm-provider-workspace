@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { binaryPath, run } from './codebase-memory.mjs';
-import { fileEditor, configureOpenCode } from './codebase-memory-config.mjs';
+import { fileEditor, configureOpenCode, renderPiExtension } from './codebase-memory-config.mjs';
 import { TASK_TOOLS } from './codebase-memory-client.mjs';
 
 const profile = os.homedir();
@@ -78,32 +78,7 @@ configureOpenCode(openConfig, editor, () => run(openBinary, ['mcp', 'add', '--gl
 instruct(path.join(openDir, 'AGENTS.md'));
 const piDir = process.env.PI_CODING_AGENT_DIR ?? path.join(profile, '.pi/agent');
 instruct(path.join(piDir, 'AGENTS.md'));
-const extension = `// Installed from the native MCP registry by install-codebase-memory-clients.mjs.
-import { startSession } from ${JSON.stringify(pathToFileURL(path.join(installRoot, 'codebase-memory-session.mjs')).href)};
-const TOOLS = ${JSON.stringify(registry)};
-export default function (pi) {
-  let session, pending;
-  async function connected(cwd) {
-    if (!pending || session?.closed) pending = startSession(cwd).then(value => session = value).catch(error => { pending = undefined; throw error; });
-    return pending;
-  }
-  pi.on('session_start', async (_event, ctx) => {
-    session?.close(); session = undefined; pending = undefined;
-    await connected(ctx.cwd).catch(() => {});
-  });
-  pi.on('session_shutdown', () => { session?.close(); pending = undefined; });
-  for (const tool of TOOLS) pi.registerTool({
-    name: tool.name, label: tool.name, description: tool.description, parameters: tool.inputSchema,
-    async execute(_id, params, signal, _update, ctx) {
-      const client = await connected(ctx.cwd);
-      const argumentsForTool = ['prepare_codebase_task', 'finish_codebase_task'].includes(tool.name) ? { ...params, cwd: params.cwd ?? ctx.cwd } : params;
-      const result = await client.request('tools/call', { name: tool.name, arguments: argumentsForTool }, signal);
-      if (result.isError || result.error) throw new Error(JSON.stringify(result));
-      return { content: result.content ?? [{ type: 'text', text: JSON.stringify(result) }], details: result.structuredContent ?? result };
-    }
-  });
-}
-`;
+const extension = renderPiExtension(pathToFileURL(path.join(installRoot, 'codebase-memory-session.mjs')).href, registry, node);
 update(path.join(piDir, 'extensions/cbmem.ts'), () => extension);
 run(binary, ['config', 'set', 'auto_index', 'false']);
 run(binary, ['config', 'set', 'auto_watch', 'true']);
